@@ -1,0 +1,46 @@
+version: '3.8'   # Version du format docker-compose (ici la 3.8, compatible avec Docker récent)
+
+services:        # Définition des services (conteneurs) à lancer
+
+  jenkins:       # Service Jenkins (serveur CI/CD)
+    build: ./jenkins              # Construit l'image Jenkins depuis le Dockerfile présent dans ./jenkins
+    container_name: jenkins       # Nom du conteneur (facilite l’identification)
+    ports:
+      - "8080:8080"               # Expose l'interface web de Jenkins sur le port 8080
+      - "50000:50000"             # Port utilisé par les agents Jenkins pour se connecter
+    volumes:
+      - jenkins_home:/var/jenkins_home   # Volume persistant pour sauvegarder la config et les jobs Jenkins
+      - /var/run/docker.sock:/var/run/docker.sock # Permet à Jenkins d'utiliser Docker (build dans des conteneurs)
+
+  sonarqube:     # Service SonarQube (outil d'analyse de qualité de code)
+    image: sonarqube:community    # Image officielle de SonarQube (édition Community)
+    container_name: sonarqube     # Nom du conteneur
+    depends_on:
+      - db                        # SonarQube dépend de la base PostgreSQL (démarre après `db`)
+    environment:
+      - SONAR_JDBC_URL=jdbc:postgresql://db:5432/sonar  # URL de connexion à PostgreSQL
+      - SONAR_JDBC_USERNAME=sonar   # Nom d'utilisateur pour la DB
+      - SONAR_JDBC_PASSWORD=sonar   # Mot de passe pour la DB
+    ports:
+      - "9000:9000"               # Expose SonarQube sur http://localhost:9000
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data         # Stockage des données d'analyse
+      - sonarqube_extensions:/opt/sonarqube/extensions # Plugins & extensions SonarQube
+      - sonarqube_logs:/opt/sonarqube/logs         # Logs persistants de SonarQube
+
+  db:            # Service Base de données PostgreSQL
+    image: postgres:13           # Image officielle PostgreSQL version 13
+    container_name: postgres     # Nom du conteneur
+    environment:
+      - POSTGRES_USER=sonar      # Création de l'utilisateur "sonar"
+      - POSTGRES_PASSWORD=sonar  # Mot de passe pour cet utilisateur
+      - POSTGRES_DB=sonar        # Création automatique de la base "sonar"
+    volumes:
+      - postgresql:/var/lib/postgresql   # Volume persistant pour stocker les données de la DB
+
+volumes:         # Définition des volumes persistants (stockage des données hors conteneur)
+  jenkins_home:             # Sauvegarde la configuration Jenkins
+  sonarqube_data:           # Sauvegarde les données SonarQube
+  sonarqube_extensions:     # Sauvegarde les plugins/extensions SonarQube
+  sonarqube_logs:           # Sauvegarde les logs SonarQube
+  postgresql:               # Sauvegarde les données PostgreSQL
